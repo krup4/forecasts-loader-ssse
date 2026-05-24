@@ -1,0 +1,11 @@
+# В рамках этой организации объединены все ученические аккаунты
+YC_FEDERATION_ID=bpfsm700l1chjp37egpl
+
+# Label для бакета для хранения состояния Terraform-а
+TF_STATE_LABEL=terraform-state-ds-2607
+
+# Префикс для S3-бакета для хранения состояния Terraform-а
+TF_STATE_PREFIX=terraform-state-ds-2607
+
+# Имя учетки, от которой будет модифицироваться S3-бакет
+TF_STATE_ACCOUNT=terraform
