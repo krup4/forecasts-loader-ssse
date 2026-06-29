@@ -4,7 +4,7 @@
 . "$(dirname "$0")/../config.rc"
 
 # Общие библиотеки
-. "$(dirname "$0")/../lib/common.sh"
+. "$(dirname "$0")/common.sh"
 
 # Собираем необходимые для подключения параметры
 YC_TOKEN=$(yc iam create-token --profile "${YC_PROFILE}")

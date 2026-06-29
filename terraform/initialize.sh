@@ -59,7 +59,9 @@ fi
 echo "S3-bucket: ${BUCKET}"
 
 # Обновляем имя бакета в main.tf
-sed -i "s/\(bucket.*=\).*\"[^\"]*\"/\\1 \"${BUCKET}\"/" "$(dirname "$0")/bootstrap/main.tf"
+for state in bootstrap stage-1; do
+    sed -i "s/\(bucket.*=\).*\"[^\"]*\"/\\1 \"${BUCKET}\"/" "$(dirname "$0")/${state}/main.tf"
+done
 
 
 

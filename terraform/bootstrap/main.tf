@@ -33,7 +33,7 @@ provider "yandex" {
 }
 
 data "external" "config" {
-  program = ["sh", "${path.module}/data-config.sh"]
+  program = ["sh", "${path.module}/../lib/data-config.sh"]
 }
 
 data "yandex_client_config" "client" {}
