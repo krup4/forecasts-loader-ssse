@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: example-ingress
+  namespace: example-ns
+  annotations:
+    gwin.yandex.cloud/groupName: example
+    gwin.yandex.cloud/externalIPv4Address: auto
+    gwin.yandex.cloud/rules.allowedMethods: "GET"
+#    gwin.yandex.cloud/securityGroups: <идентификаторы_групп_безопасности_балансировщика>
+spec:
+  ingressClassName: gwin-default
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - pathType: Prefix
+            path: "/api"
+            backend:
+              service:
+                name: example-service
+                port:
+                  number: 80
+#  tls:
+#    - hosts:
+#        - example.com
+#      secretName: "yc-certmgr-cert-id-<идентификатор_сертификата>"
+

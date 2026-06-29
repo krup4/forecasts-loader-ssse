@@ -21,12 +21,15 @@ resource "yandex_kubernetes_node_group" "standard" {
       type = "network-hdd"
     }
     network_interface {
-      nat        = true # TODO: Сделать NAT instance
+      nat        = true # TODO: Разобраться с NAT gateway
       subnet_ids = [yandex_vpc_subnet.default["ru-central1-d"].id]
     }
     metadata = {
       enable-oslogin = "true"
     }
+  }
+  workload_identity_federation {
+    enabled = true
   }
   scale_policy {
     auto_scale {

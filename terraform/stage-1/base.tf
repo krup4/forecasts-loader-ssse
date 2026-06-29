@@ -11,7 +11,3 @@ data "yandex_vpc_subnet" "default" {
   }
   name = "default-${each.key}"
 }
-
-data "yandex_vpc_security_group" "nat-instance-sg" {
-  name = "nat-instance-sg"
-}

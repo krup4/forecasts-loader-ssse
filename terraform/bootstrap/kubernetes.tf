@@ -35,7 +35,7 @@ resource "yandex_kubernetes_cluster" "cluster" {
   release_channel          = "REGULAR"
   service_account_id       = yandex_iam_service_account.k8s-cluster.id
   workload_identity_federation {
-    enabled = false
+    enabled = true
   }
   depends_on = [yandex_vpc_subnet.default]
 }
@@ -95,4 +95,13 @@ resource "yandex_resourcemanager_folder_iam_member" "load-balancer-admin" {
   folder_id = yandex_iam_service_account.k8s-node-group.folder_id
   role      = "load-balancer.admin"
   member    = "serviceAccount:${yandex_iam_service_account.k8s-cluster.service_account_id}"
+}
+
+resource "yandex_iam_workload_identity_oidc_federation" "kubernetes" {
+  name      = "kubernetes"
+  labels    = var.common-labels
+  folder_id = data.yandex_client_config.client.folder_id
+  audiences = [yandex_kubernetes_cluster.cluster.workload_identity_federation[0].issuer]
+  issuer    = yandex_kubernetes_cluster.cluster.workload_identity_federation[0].issuer
+  jwks_url  = yandex_kubernetes_cluster.cluster.workload_identity_federation[0].jwks_uri
 }
