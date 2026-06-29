@@ -1,0 +1,7 @@
+ingress:
+  enabled: true
+  className: gwin-default
+  annotations:
+    gwin.yandex.cloud/groupName: example
+    gwin.yandex.cloud/externalIPv4Address: auto
+    gwin.yandex.cloud/rules.allowedMethods: "GET,POST,PUT,DELETE"
