@@ -1,0 +1,20 @@
+on:
+  push:
+    - workflows: build
+
+workflows:
+  build:
+    tasks:
+      - build-app
+
+tasks:
+  - name: build-app
+    cubes:
+      - name: build
+        uses: hello-cube
+
+cubes:
+  - name: hello-cube
+    script:
+      - echo "Hello, world!"
+      - env | sort
