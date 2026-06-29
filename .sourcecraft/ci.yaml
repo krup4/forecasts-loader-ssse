@@ -10,17 +10,17 @@ on:
 workflows:
   build:
     tasks:
-      - build-app
+      - build
 
 tasks:
-  - name: build-app
+  - name: build
     env:
       YC_REGISTRY_URI: cr.yandex/crp68nk5biq0prpv06jl
       YC_FOLDER_ID: ${{ tokens.SERVICE_CONNECTION.folder_id }}
       IMAGE_REPOSITORY: example/application-image
       HELM_REPOSITORY: example
+      HELM_CHART: application
       VERSION: "0.0.${{env.SOURCECRAFT_RUN_ID}}-${{env.SOURCECRAFT_COMMIT_REF_NAME}}-${{env.SOURCECRAFT_COMMIT_SHORT_SHA}}"
-
     cubes:
       - name: get-iam-token
         env:
@@ -28,19 +28,16 @@ tasks:
           YC_SA_ID: ${{ tokens.SERVICE_CONNECTION.service_account_id }}
         image: cr.yandex/sourcecraft/yc-iam:latest
 
-      - name: hello-cube
-        script:
-          - echo "Hello, world!"
-          - env | sort
-
       - name: build-helm
         image:
           name: alpine/helm:3
           args:
             [
               "package",
-              "application/helm/application",
+              "application/helm/${HELM_CHART}",
               "--version",
+              "${VERSION}",
+              "--app-version",
               "${VERSION}",
             ]
 
@@ -52,12 +49,14 @@ tasks:
           - docker build application --file application/Dockerfile --tag "${YC_REGISTRY_URI}/${IMAGE_REPOSITORY}:${VERSION}"
 
       - name: publish-docker
+        needs: ["build-docker"]
         env:
           YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
         script:
           - docker push "${YC_REGISTRY_URI}/${IMAGE_REPOSITORY}:${VERSION}"
 
       - name: publish-helm
+        needs: ["build-helm"]
         env:
           YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
         image:
@@ -65,10 +64,43 @@ tasks:
           args:
             [
               "push",
-              "application-${VERSION}.tgz",
+              "${HELM_CHART}-${VERSION}.tgz",
               "oci://${YC_REGISTRY_URI}/${HELM_REPOSITORY}",
               "--username",
               "iam",
               "--password",
               "${YC_IAM_TOKEN}",
+            ]
+      - name: deploy
+        needs: ["publish-helm", "publish-docker"]
+        if: env.SOURCECRAFT_COMMIT_REF_NAME == "master"
+        env:
+          YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+        image:
+          name: alpine/helm:3
+          args:
+            [
+              "--kube-apiserver",
+              "https://158.160.228.113",
+              "--kube-token",
+              "${YC_IAM_TOKEN}",
+              "--kube-insecure-skip-tls-verify",
+              "upgrade",
+              "--install",
+              "--create-namespace",
+              "--namespace",
+              "application",
+              "application",
+              "oci://${YC_REGISTRY_URI}/${HELM_REPOSITORY}/${HELM_CHART}",
+              "--version",
+              "${VERSION}",
+              "--values",
+              "application/helm/application.yaml",
+              "--username",
+              "iam",
+              "--password",
+              "${YC_IAM_TOKEN}",
+              "--wait",
+              "--timeout",
+              "120s",
             ]
