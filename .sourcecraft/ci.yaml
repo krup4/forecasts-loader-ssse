@@ -18,7 +18,8 @@ tasks:
       YC_REGISTRY_URI: cr.yandex/crp68nk5biq0prpv06jl
       YC_FOLDER_ID: ${{ tokens.SERVICE_CONNECTION.folder_id }}
       IMAGE_REPOSITORY: example/application-image
-      IMAGE_TAG: "${{env.SOURCECRAFT_COMMIT_REF_NAME}}-${{env.SOURCECRAFT_RUN_ID}}-${{env.SOURCECRAFT_COMMIT_SHORT_SHA}}"
+      HELM_REPOSITORY: example
+      VERSION: "0.0.${{env.SOURCECRAFT_RUN_ID}}-${{env.SOURCECRAFT_COMMIT_REF_NAME}}-${{env.SOURCECRAFT_COMMIT_SHORT_SHA}}"
 
     cubes:
       - name: get-iam-token
@@ -26,14 +27,48 @@ tasks:
           ID_TOKEN: ${{ tokens.SERVICE_CONNECTION.id_token }}
           YC_SA_ID: ${{ tokens.SERVICE_CONNECTION.service_account_id }}
         image: cr.yandex/sourcecraft/yc-iam:latest
+
       - name: hello-cube
         script:
           - echo "Hello, world!"
           - env | sort
-      - name: docker-build
+
+      - name: build-helm
+        image:
+          name: alpine/helm:3
+          args:
+            [
+              "package",
+              "application/helm/application",
+              "--version",
+              "${VERSION}",
+            ]
+
+      - name: build-docker
         env:
           YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
         script:
           - echo "${YC_IAM_TOKEN}" | docker login --username iam --password-stdin "${YC_REGISTRY_URI}"
-          - docker build application --file application/Dockerfile --tag "${YC_REGISTRY_URI}/${IMAGE_REPOSITORY}:${IMAGE_TAG}"
-          - docker push "${YC_REGISTRY_URI}/${IMAGE_REPOSITORY}:${IMAGE_TAG}"
+          - docker build application --file application/Dockerfile --tag "${YC_REGISTRY_URI}/${IMAGE_REPOSITORY}:${VERSION}"
+
+      - name: publish-docker
+        env:
+          YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+        script:
+          - docker push "${YC_REGISTRY_URI}/${IMAGE_REPOSITORY}:${VERSION}"
+
+      - name: publish-helm
+        env:
+          YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+        image:
+          name: alpine/helm:3
+          args:
+            [
+              "push",
+              "application-${VERSION}.tgz",
+              "oci://${YC_REGISTRY_URI}/${HELM_REPOSITORY}",
+              "--username",
+              "iam",
+              "--password",
+              "${YC_IAM_TOKEN}",
+            ]
