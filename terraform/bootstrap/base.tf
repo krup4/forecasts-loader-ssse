@@ -14,6 +14,7 @@ resource "yandex_vpc_subnet" "default" {
   v4_cidr_blocks = ["${each.value}"]
   zone           = each.key
   network_id     = yandex_vpc_network.default.id
+  route_table_id = yandex_vpc_route_table.default_route_table.id
   labels         = var.common-labels
 }
 
