@@ -66,9 +66,9 @@ if [ -z "$BUCKET" ]; then
                 --tags "${TF_STATE_LABEL}=true" \
                 --max-size "$max_size" 2>&1 || echo ERROR)"
             
-            if (echo "${create_result} | grep -q "AlreadyExists"); then
+            if (echo "${create_result}" | grep -q "AlreadyExists"); then
                 echo "Бакет ${BUCKET} уже существует. Генерируем новое имя..." >&2
-            elif (echo "${create_result} | grep -q "ERROR"); then
+            elif (echo "${create_result}" | grep -q "ERROR"); then
                 echo "Ошибка при создании бакета: $BUCKET" >&2
                 echo "$create_result" >&2
                 return 1
@@ -94,7 +94,9 @@ echo "S3-bucket: ${BUCKET}"
 
 # Обновляем имя бакета в main.tf
 for state in bootstrap stage-1; do
-    sed -i "s/\(bucket.*=\).*\"[^\"]*\"/\\1 \"${BUCKET}\"/" "$(dirname "$0")/${state}/main.tf"
+    F="$(dirname "$0")/${state}/main.tf"
+    sed "s/\(bucket.*=\).*\"[^\"]*\"/\\1 \"${BUCKET}\"/" < "${F}" > "${F}~"
+    mv "${F}~" "${F}"
 done
 
 
