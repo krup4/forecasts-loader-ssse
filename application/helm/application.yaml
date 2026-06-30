@@ -1,6 +1,8 @@
 ingress:
   enabled: true
   className: gwin-default
+  hosts:
+    - host: example.ds2607.ru
   annotations:
     gwin.yandex.cloud/groupName: example
     gwin.yandex.cloud/externalIPv4Address: auto
