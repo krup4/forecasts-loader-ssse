@@ -38,8 +38,9 @@ provider "yandex" {
 
 provider "helm" {
   kubernetes {
-    config_path    = "~/.kube/config"
-    config_context = "yc-ds-2607" // TODO: Доделать
+    cluster_ca_certificate = data.yandex_kubernetes_cluster.cluster.master[0].cluster_ca_certificate
+    host                   = data.yandex_kubernetes_cluster.cluster.master[0].external_v4_endpoint
+    token                  = data.external.config.result.yc_token
   }
 }
 
