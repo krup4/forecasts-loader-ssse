@@ -39,7 +39,7 @@ provider "yandex" {
 provider "helm" {
   kubernetes {
     config_path    = "~/.kube/config"
-    config_context = "yc-example" // TODO: Доделать
+    config_context = "yc-ds-2607" // TODO: Доделать
   }
 }
 
