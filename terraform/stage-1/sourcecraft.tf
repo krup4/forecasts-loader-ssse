@@ -16,6 +16,12 @@ resource "yandex_kubernetes_cluster_iam_member" "sourcecraft-k8s-cluster-api-adm
   member     = "serviceAccount:${yandex_iam_service_account.sourcecraft.service_account_id}"
 }
 
+resource "yandex_kubernetes_cluster_iam_member" "sourcecraft-k8s-cluster-api-cluster-admin" {
+  cluster_id = data.yandex_kubernetes_cluster.cluster.cluster_id
+  role       = "k8s.cluster-api.cluster-admin"
+  member     = "serviceAccount:${yandex_iam_service_account.sourcecraft.service_account_id}"
+}
+
 resource "yandex_kubernetes_cluster_iam_member" "sourcecraft-k8s-cluster-api-viewer" {
   cluster_id = data.yandex_kubernetes_cluster.cluster.cluster_id
   role       = "k8s.cluster-api.viewer"
