@@ -1,0 +1,9 @@
+ingress:
+  enabled: true
+  className: gwin-default
+  hosts:
+    - host: example-historical-data.ds2607.ru
+  annotations:
+    gwin.yandex.cloud/groupName: example
+    gwin.yandex.cloud/externalIPv4Address: auto
+    gwin.yandex.cloud/rules.allowedMethods: "GET,POST,PUT,DELETE"

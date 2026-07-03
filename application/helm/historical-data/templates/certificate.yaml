@@ -1,0 +1,12 @@
+{{- if .Values.certificateID }}
+apiVersion: gwin.yandex.cloud/v1
+kind: YCCertificate
+metadata:
+  name: {{ include "historical-data.fullname" . }}
+  labels:
+    {{- include "historical-data.labels" . | nindent 4 }}
+spec:
+  certificateRef:
+    # Option 1: Reference by certificate ID
+    certificateID: {{ .Values.certificateID }}
+{{- end }}

@@ -38,7 +38,8 @@ resource "kubernetes_namespace_v1" "historical-data" {
 }
 
 locals {
-  postgresql-dsn = "host=${join(",", [for host in yandex_mdb_postgresql_cluster_v2.weather.hosts : host.fqdn])} port=6432 sslmode=verify-full dbname=${yandex_mdb_postgresql_database.weather.name} user=${yandex_mdb_postgresql_user.historical-data.name} password=${yandex_mdb_postgresql_user.historical-data.password} target_session_attrs=read-write"
+  postgresql-dsn = "host=${join(",", [for host in yandex_mdb_postgresql_cluster_v2.weather.hosts : host.fqdn])} port=6432 sslmode=require dbname=${yandex_mdb_postgresql_database.weather.name} user=${yandex_mdb_postgresql_user.historical-data.name} password=${yandex_mdb_postgresql_user.historical-data.password} target_session_attrs=read-write"
+  postgresql-url = "postgresql://${urlencode(yandex_mdb_postgresql_user.historical-data.name)}:${urlencode(yandex_mdb_postgresql_user.historical-data.password)}@${join(",", [for host in yandex_mdb_postgresql_cluster_v2.weather.hosts : host.fqdn])}:6432/${urlencode(yandex_mdb_postgresql_database.weather.name)}?sslmode=require&target_session_attrs=read-write"
 }
 
 resource "kubernetes_secret_v1" "historical-data" {
@@ -49,9 +50,11 @@ resource "kubernetes_secret_v1" "historical-data" {
   }
 
   data = {
+    hosts = join(",", [for host in yandex_mdb_postgresql_cluster_v2.weather.hosts : host.fqdn])
     username = yandex_mdb_postgresql_user.historical-data.name
     password = random_password.historical-data.result
     dsn      = local.postgresql-dsn
+    url      = local.postgresql-url
   }
 }
 
@@ -72,4 +75,9 @@ resource "yandex_mdb_postgresql_user" "historical-data" {
 output "postgresql-dsn" {
   description = "DNS for PostgreSQL database"
   value       = nonsensitive(local.postgresql-dsn)
+}
+
+output "postgresql-url" {
+  description = "URL for PostgreSQL database"
+  value       = nonsensitive(local.postgresql-url)
 }
