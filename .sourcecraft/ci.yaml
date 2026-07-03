@@ -17,7 +17,8 @@ tasks:
     env:
       YC_REGISTRY_URI: cr.yandex/crp68nk5biq0prpv06jl
       YC_FOLDER_ID: ${{ tokens.SERVICE_CONNECTION.folder_id }}
-      IMAGE_REPOSITORY: example/application-image
+      IMAGE_APPLICATION: example/application-image
+      IMAGE_HISTORICAL_DATA: example/historical-data-image
       HELM_REPOSITORY: example
       HELM_CHART: application
       VERSION: "0.0.${{env.SOURCECRAFT_RUN_ID}}-${{env.SOURCECRAFT_COMMIT_REF_NAME}}-${{env.SOURCECRAFT_COMMIT_SHORT_SHA}}"
@@ -28,7 +29,7 @@ tasks:
           YC_SA_ID: ${{ tokens.SERVICE_CONNECTION.service_account_id }}
         image: cr.yandex/sourcecraft/yc-iam:latest
 
-      - name: build-helm
+      - name: build-application-helm
         image:
           name: alpine/helm:3
           args:
@@ -41,22 +42,34 @@ tasks:
               "${VERSION}",
             ]
 
-      - name: build-docker
+      - name: docker-login
         env:
           YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
         script:
           - echo "${YC_IAM_TOKEN}" | docker login --username iam --password-stdin "${YC_REGISTRY_URI}"
-          - docker build application --file application/Dockerfile --tag "${YC_REGISTRY_URI}/${IMAGE_REPOSITORY}:${VERSION}"
 
-      - name: publish-docker
-        needs: ["build-docker"]
-        env:
-          YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+      - name: build-application-docker
+        needs: ["docker-login"]
         script:
-          - docker push "${YC_REGISTRY_URI}/${IMAGE_REPOSITORY}:${VERSION}"
+          - docker build application/app --file application/app/Dockerfile --tag "${YC_REGISTRY_URI}/${IMAGE_APPLICATION}:${VERSION}"
 
-      - name: publish-helm
-        needs: ["build-helm"]
+      - name: build-historical-data-docker
+        needs: ["docker-login"]
+        script:
+          - docker build application/historical-data --file application/historical-data/Dockerfile --tag "${YC_REGISTRY_URI}/${IMAGE_HISTORICAL_DATA}:${VERSION}"
+
+      - name: publish-application-docker
+        needs: ["build-application-docker"]
+        script:
+          - docker push "${YC_REGISTRY_URI}/${IMAGE_APPLICATION}:${VERSION}"
+
+      - name: publish-historical-data-docker
+        needs: ["build-historical-data-docker"]
+        script:
+          - docker push "${YC_REGISTRY_URI}/${IMAGE_HISTORICAL_DATA}:${VERSION}"
+
+      - name: publish-application-helm
+        needs: ["build-application-helm"]
         env:
           YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
         image:
@@ -71,8 +84,9 @@ tasks:
               "--password",
               "${YC_IAM_TOKEN}",
             ]
-      - name: deploy
-        needs: ["publish-helm", "publish-docker"]
+
+      - name: deploy-application
+        needs: ["publish-application-helm", "publish-application-docker"]
         if: env.SOURCECRAFT_COMMIT_REF_NAME == "master"
         env:
           YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
