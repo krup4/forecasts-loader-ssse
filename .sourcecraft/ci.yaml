@@ -17,10 +17,13 @@ tasks:
     env:
       YC_REGISTRY_URI: cr.yandex/crp68nk5biq0prpv06jl
       YC_FOLDER_ID: ${{ tokens.SERVICE_CONNECTION.folder_id }}
+      HELM_KUBEAPISERVER: https://158.160.228.113
+      HELM_KUBEINSECURE_SKIP_TLS_VERIFY: "true"
       IMAGE_APPLICATION: example/application-image
       IMAGE_HISTORICAL_DATA: example/historical-data-image
       HELM_REPOSITORY: example
-      HELM_CHART: application
+      HELM_APPLICATION: application
+      HELM_HISTORICAL_DATA: historical-data
       VERSION: "0.0.${{env.SOURCECRAFT_RUN_ID}}-${{env.SOURCECRAFT_COMMIT_REF_NAME}}-${{env.SOURCECRAFT_COMMIT_SHORT_SHA}}"
     cubes:
       - name: get-iam-token
@@ -35,7 +38,20 @@ tasks:
           args:
             [
               "package",
-              "application/helm/${HELM_CHART}",
+              "application/helm/${HELM_APPLICATION}",
+              "--version",
+              "${VERSION}",
+              "--app-version",
+              "${VERSION}",
+            ]
+
+      - name: build-historical-data-helm
+        image:
+          name: alpine/helm:3
+          args:
+            [
+              "package",
+              "application/helm/${HELM_HISTORICAL_DATA}",
               "--version",
               "${VERSION}",
               "--app-version",
@@ -77,7 +93,24 @@ tasks:
           args:
             [
               "push",
-              "${HELM_CHART}-${VERSION}.tgz",
+              "${HELM_APPLICATION}-${VERSION}.tgz",
+              "oci://${YC_REGISTRY_URI}/${HELM_REPOSITORY}",
+              "--username",
+              "iam",
+              "--password",
+              "${YC_IAM_TOKEN}",
+            ]
+
+      - name: publish-historical-data-helm
+        needs: ["build-historical-data-helm"]
+        env:
+          YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+        image:
+          name: alpine/helm:3
+          args:
+            [
+              "push",
+              "${HELM_HISTORICAL_DATA}-${VERSION}.tgz",
               "oci://${YC_REGISTRY_URI}/${HELM_REPOSITORY}",
               "--username",
               "iam",
@@ -89,27 +122,51 @@ tasks:
         needs: ["publish-application-helm", "publish-application-docker"]
         if: env.SOURCECRAFT_COMMIT_REF_NAME == "master"
         env:
-          YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+          HELM_KUBETOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
         image:
           name: alpine/helm:3
           args:
             [
-              "--kube-apiserver",
-              "https://158.160.228.113",
-              "--kube-token",
-              "${YC_IAM_TOKEN}",
-              "--kube-insecure-skip-tls-verify",
               "upgrade",
               "--install",
               "--create-namespace",
               "--namespace",
               "application",
               "application",
-              "oci://${YC_REGISTRY_URI}/${HELM_REPOSITORY}/${HELM_CHART}",
+              "oci://${YC_REGISTRY_URI}/${HELM_REPOSITORY}/${HELM_APPLICATION}",
               "--version",
               "${VERSION}",
               "--values",
               "application/helm/application.yaml",
+              "--username",
+              "iam",
+              "--password",
+              "${YC_IAM_TOKEN}",
+              "--wait",
+              "--timeout",
+              "120s",
+            ]
+
+      - name: deploy-historical-data
+        needs:
+          ["publish-historical-data-helm", "publish-historical-data-docker"]
+        if: env.SOURCECRAFT_COMMIT_REF_NAME == "master"
+        env:
+          HELM_KUBETOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+        image:
+          name: alpine/helm:3
+          args:
+            [
+              "upgrade",
+              "--install",
+              "--namespace",
+              "historical-data",
+              "historical-data",
+              "oci://${YC_REGISTRY_URI}/${HELM_REPOSITORY}/${HELM_HISTORICAL_DATA}",
+              "--version",
+              "${VERSION}",
+              "--values",
+              "application/helm/historical-data.yaml",
               "--username",
               "iam",
               "--password",
