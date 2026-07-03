@@ -12,12 +12,12 @@ RUN --mount=type=cache,sharing=private,target=/var/cache/apt \
 WORKDIR /app/build
 
 # Copy application sources
-COPY app app
+COPY . .
 
 # Build application
 RUN --mount=type=cache,sharing=private,target=/root/go \
     --mount=type=tmpfs,target=/tmp \
-    cd app/src/cli/sample/ && go build .
+    cd src/cli/sample/ && go build .
 
 # Run
 FROM ubuntu:24.04
@@ -30,7 +30,7 @@ RUN --mount=type=cache,sharing=private,target=/var/cache/apt \
 
 EXPOSE 8080
 
-COPY --from=build /app/build/app/src/cli/sample/sample /opt/sample/sample
+COPY --from=build /app/build/src/cli/sample/sample /opt/sample/sample
 
 USER ubuntu
 WORKDIR /opt/sample

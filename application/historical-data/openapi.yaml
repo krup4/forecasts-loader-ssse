@@ -1,0 +1,120 @@
+openapi: 3.0.3
+info:
+  title: Weather Data Service
+  description: API for retrieving average temperature data from meteorological stations
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+paths:
+  /api/avg-temperature:
+    get:
+      summary: Get average temperature by date
+      description: |
+        Returns average temperature for all meteorological stations 
+        for a specified date.
+      operationId: getAvgTemperature
+      tags:
+        - Weather
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: Date in YYYY-MM-DD format
+          schema:
+            type: string
+            format: date
+            example: "1960-01-01"
+      responses:
+        "200":
+          description: Successful response with temperature data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvgTemperatureResponse"
+        "400":
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /health:
+    get:
+      summary: Health check
+      description: Returns the health status of the service
+      operationId: healthCheck
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+components:
+  schemas:
+    AvgTemperatureResponse:
+      type: object
+      required:
+        - date
+        - stations
+      properties:
+        date:
+          type: string
+          format: date
+          description: The date for which data is returned
+          example: "1960-01-01"
+        stations:
+          type: array
+          description: List of stations with temperature data
+          items:
+            $ref: "#/components/schemas/StationTemperature"
+        message:
+          type: string
+          description: Optional message when no data is found
+          example: "No data found for this date"
+    StationTemperature:
+      type: object
+      required:
+        - wmo_index
+        - name
+        - avg_temp
+      properties:
+        wmo_index:
+          type: string
+          description: WMO station index
+          example: "20674"
+        name:
+          type: string
+          description: Station name
+          example: "Диксон"
+        country:
+          type: string
+          nullable: true
+          description: Country where the station is located
+          example: "Россия"
+        avg_temp:
+          type: number
+          format: float
+          description: Average temperature in Celsius
+          example: -31.9
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Error message
+          example: "Invalid date format. Use YYYY-MM-DD"

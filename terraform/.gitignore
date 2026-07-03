@@ -1,4 +1,4 @@
 tfplan
 .terraform
 .terraform.creds
-.terraform.lock.hcl
+

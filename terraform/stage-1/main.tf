@@ -36,6 +36,12 @@ provider "yandex" {
   cloud_id  = data.external.config.result.yc_cloud_id
 }
 
+provider "kubernetes" {
+  cluster_ca_certificate = data.yandex_kubernetes_cluster.cluster.master[0].cluster_ca_certificate
+  host                   = data.yandex_kubernetes_cluster.cluster.master[0].external_v4_endpoint
+  token                  = data.external.config.result.yc_token
+}
+
 provider "helm" {
   kubernetes {
     cluster_ca_certificate = data.yandex_kubernetes_cluster.cluster.master[0].cluster_ca_certificate
