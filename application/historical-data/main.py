@@ -55,11 +55,10 @@ async def get_avg_temperature(request: web.Request) -> web.Response:
 
     async with pool.acquire() as conn:
         rows = await conn.fetch("""
-            SELECT s.wmo_index, s.name, s.country, wd.avg_temp
-            FROM weather_data wd
-            JOIN stations s ON s.id = wd.station_id
-            WHERE wd.observation_date = $1
-            ORDER BY s.wmo_index
+            SELECT wmo_index, name, country, avg_temp
+            FROM avg_temperature_by_date
+            WHERE observation_date = $1
+            ORDER BY wmo_index
         """, query_date)
 
     if not rows:

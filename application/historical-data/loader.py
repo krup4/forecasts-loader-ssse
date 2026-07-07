@@ -12,7 +12,7 @@ import asyncpg
 STATIONS_URL = "https://storage.yandexcloud.net/ds-2607-data/tttr/statlist378320a2.txt"
 FIELDS_URL = "https://storage.yandexcloud.net/ds-2607-data/tttr/fld378320a2.txt"
 DATA_URL = "https://storage.yandexcloud.net/ds-2607-data/tttr/wr378320a2.txt"
-BATCH_SIZE = 2
+BATCH_SIZE = 5000
 
 
 def parse_field_definitions(content: str) -> Dict[str, int]:
@@ -135,16 +135,24 @@ async def insert_weather_batch(conn: asyncpg.Connection, batch: List) -> None:
     """Insert a batch of weather records using a single query."""
     # Prepare records with date objects
     records = []
-    for wmo_index, year, month, day, quality, avg_temp in batch:
+    avg_records = []
+    for wmo_index, year, month, day, quality, avg_temp, min_temparature, max_temparature, precipitation in batch:
         obs_date = date(year, month, day)
-        records.append((wmo_index, obs_date, quality, avg_temp))
+        records.append((wmo_index, obs_date, quality, avg_temp, min_temparature, max_temparature, precipitation))
+        avg_records.append((wmo_index, obs_date, avg_temp))
 
     await conn.executemany("""
-        INSERT INTO weather_data (station_id, observation_date, quality_flag, avg_temp)
-        SELECT s.id, $2, $3, $4
+        INSERT INTO weather_data (station_id, observation_date, quality_flag, avg_temp, min_temperature, max_temperature, precipitation)
+        SELECT s.id, $2, $3, $4, $5, $6, $7
         FROM stations s
         WHERE s.wmo_index = $1
     """, records)
+    await conn.executemany("""
+        INSERT INTO avg_temperature_by_date (observation_date, wmo_index, name, country, avg_temp)
+        SELECT $2, s.wmo_index, s.name, s.country, $3
+        FROM stations s
+        WHERE s.wmo_index = $1
+    """, avg_records)
 
 
 async def load_weather_data(pool: asyncpg.Pool, session) -> None:
@@ -221,9 +229,13 @@ async def load_weather_data(pool: asyncpg.Pool, session) -> None:
                             month = int(values[2])
                             day = int(values[3])
                             quality = values[4]
+                            min_temperature = float(values[5])
+                            max_temperature = float(values[7])
+                            precipitation = float(values[8])
+                            # print(values)
                             avg_temp = float(values[6]) if values[6] else None
 
-                            batch.append((wmo_index, year, month, day, quality, avg_temp))
+                            batch.append((wmo_index, year, month, day, quality, avg_temp, min_temperature, max_temperature, precipitation))
 
                         except (ValueError, IndexError):
                             continue
@@ -258,9 +270,12 @@ async def load_weather_data(pool: asyncpg.Pool, session) -> None:
                             month = int(values[2])
                             day = int(values[3])
                             quality = values[4]
+                            min_temperature = float(values[5])
+                            max_temperature = float(values[7])
+                            precipitation = float(values[8])
                             avg_temp = float(values[6]) if values[6] else None
 
-                            batch.append((wmo_index, year, month, day, quality, avg_temp))
+                            batch.append((wmo_index, year, month, day, quality, avg_temp, min_temperature, max_temperature, precipitation))
                     except (ValueError, IndexError, UnicodeDecodeError):
                         pass
 

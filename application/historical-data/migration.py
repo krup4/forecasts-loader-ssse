@@ -66,7 +66,10 @@ async def _migration_initial_schema(conn: asyncpg.Connection) -> None:
             station_id       INTEGER      NOT NULL REFERENCES stations(id),
             observation_date DATE         NOT NULL,
             quality_flag     VARCHAR(1),
-            avg_temp         DECIMAL(5,1)
+            avg_temp         DECIMAL(5,1),
+            min_temperature  FLOAT,
+            max_temperature  FLOAT,
+            precipitation    FLOAT
         )
     """)
     await conn.execute("""
@@ -93,6 +96,45 @@ async def _migration_add_country_column(conn: asyncpg.Connection) -> None:
     """)
 
 
+async def _migration_add_weather_data_date_station_cover_index(conn: asyncpg.Connection) -> None:
+    await conn.execute("""
+        CREATE INDEX IF NOT EXISTS idx_weather_data_date_station_cover
+        ON weather_data (observation_date, station_id)
+        INCLUDE (avg_temp)
+    """)
+
+
+async def _migration_add_avg_temperature_by_date_table(conn: asyncpg.Connection) -> None:
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS avg_temperature_by_date (
+            id               SERIAL PRIMARY KEY,
+            observation_date DATE         NOT NULL,
+            wmo_index        VARCHAR(5)   NOT NULL,
+            name             VARCHAR(255) NOT NULL,
+            country          VARCHAR(255),
+            avg_temp         DECIMAL(5,1)
+        )
+    """)
+    await conn.execute("""
+        INSERT INTO avg_temperature_by_date (
+            observation_date, wmo_index, name, country, avg_temp
+        )
+        SELECT wd.observation_date, s.wmo_index, s.name, s.country, wd.avg_temp
+        FROM weather_data wd
+        JOIN stations s ON s.id = wd.station_id
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM avg_temperature_by_date atbd
+            WHERE atbd.observation_date = wd.observation_date
+              AND atbd.wmo_index = s.wmo_index
+        )
+    """)
+    await conn.execute("""
+        CREATE INDEX IF NOT EXISTS idx_avg_temperature_by_date_date_wmo
+        ON avg_temperature_by_date (observation_date, wmo_index)
+    """)
+
+
 # ---------------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------------
@@ -111,3 +153,13 @@ async def run_migration(pool: asyncpg.Pool) -> None:
         await _apply_migration(conn, "initial_schema", _migration_initial_schema)
         await _apply_migration(conn, "add_loaded_column", _migration_add_loaded_column)
         await _apply_migration(conn, "add_country_column", _migration_add_country_column)
+        await _apply_migration(
+            conn,
+            "add_weather_data_date_station_cover_index",
+            _migration_add_weather_data_date_station_cover_index,
+        )
+        await _apply_migration(
+            conn,
+            "add_avg_temperature_by_date_table",
+            _migration_add_avg_temperature_by_date_table,
+        )
